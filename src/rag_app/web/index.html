@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Workbench</title>
+  <style>
+    :root {
+      --bg: #f2efe8;
+      --bg-2: #ece6da;
+      --panel: rgba(255, 252, 246, 0.88);
+      --panel-strong: #fffaf1;
+      --ink: #172126;
+      --muted: #66737a;
+      --line: rgba(23, 33, 38, 0.12);
+      --accent: #0f766e;
+      --accent-2: #b45309;
+      --danger: #b42318;
+      --shadow: 0 18px 50px rgba(31, 41, 55, 0.10);
+      --radius: 22px;
+      --radius-sm: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(15, 118, 110, 0.10), transparent 28%),
+        radial-gradient(circle at 85% 12%, rgba(180, 83, 9, 0.10), transparent 24%),
+        linear-gradient(180deg, var(--bg), var(--bg-2));
+    }
+
+    .frame {
+      position: relative;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .titleblock h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 48px);
+      line-height: 0.98;
+      letter-spacing: -0.05em;
+      font-family: var(--serif);
+      font-weight: 700;
+    }
+
+    .titleblock p {
+      margin: 10px 0 0;
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .statusbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .pill {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.72);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      backdrop-filter: blur(10px);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 24px rgba(31, 41, 55, 0.08);
+    }
+
+    .sidebar {
+      padding: 16px;
+      position: sticky;
+      top: 18px;
+    }
+
+    .maincol {
+      display: grid;
+      gap: 18px;
+    }
+
+    .section {
+      padding: 18px;
+    }
+
+    .section + .section {
+      margin-top: 0;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .section-title .hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    .input, textarea, button {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      font: inherit;
+    }
+
+    .input, textarea {
+      background: rgba(255,255,255,0.82);
+      color: var(--ink);
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+    }
+
+    .input:focus, textarea:focus {
+      border-color: rgba(15, 118, 110, 0.55);
+      box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.10);
+    }
+
+    textarea {
+      min-height: 126px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .dropzone {
+      border: 1.5px dashed rgba(15, 23, 42, 0.18);
+      border-radius: 18px;
+      padding: 16px;
+      background: rgba(255,255,255,0.75);
+      transition: border-color .2s ease, background .2s ease, transform .2s ease;
+    }
+
+    .dropzone.dragover {
+      border-color: rgba(15, 118, 110, 0.8);
+      background: rgba(15, 118, 110, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .dropzone strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+
+    .dropzone span {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    button {
+      padding: 12px 14px;
+      cursor: pointer;
+      border: 0;
+      font-weight: 600;
+      transition: transform .15s ease, opacity .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+
+    .primary {
+      background: linear-gradient(135deg, var(--accent), #0b5f59);
+      color: white;
+      box-shadow: 0 8px 16px rgba(15, 118, 110, 0.18);
+    }
+
+    .secondary {
+      background: rgba(255,255,255,0.72);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .danger {
+      background: rgba(180, 35, 24, 0.08);
+      color: var(--danger);
+      border: 1px solid rgba(180, 35, 24, 0.20);
+    }
+
+    .analytics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      padding: 14px;
+      border-radius: 18px;
+      background: var(--panel-strong);
+      border: 1px solid var(--line);
+      min-height: 92px;
+    }
+
+    .metric .k {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .metric .v {
+      font-size: 24px;
+      letter-spacing: -0.05em;
+      font-weight: 700;
+    }
+
+    .metric .s {
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .report-layout {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 14px;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+    }
+
+    .list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .chiprow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.72);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .chip em {
+      font-style: normal;
+      color: var(--muted);
+    }
+
+    .preview {
+      display: grid;
+      gap: 10px;
+    }
+
+    .preview-box {
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.70);
+      border: 1px solid var(--line);
+    }
+
+    .preview-box .tag {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .preview-box pre,
+    .answer-box pre,
+    .meta-box pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--ink);
+    }
+
+    .answer-shell {
+      padding: 18px;
+    }
+
+    .answer-box {
+      position: relative;
+      min-height: 220px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(255,255,255,0.74));
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    .typing {
+      display: inline-block;
+      width: 8px;
+      height: 18px;
+      vertical-align: -3px;
+      background: rgba(23, 33, 38, 0.75);
+      animation: blink 1.2s infinite;
+      margin-left: 2px;
+    }
+
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .meta-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(15, 118, 110, 0.06);
+    }
+
+    .smallnote {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    .footerline {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 1080px) {
+      .grid { grid-template-columns: 1fr; }
+      .sidebar { position: static; }
+      .report-layout { grid-template-columns: 1fr; }
+      .analytics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .frame { padding: 14px; }
+      .topbar { flex-direction: column; align-items: start; }
+      .button-row { grid-template-columns: 1fr; }
+      .analytics { grid-template-columns: 1fr; }
+      .statusbar { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="frame">
+    <header class="topbar">
+      <div class="titleblock">
+        <h1>RAG Workbench</h1>
+        <p>上传文件、HTML 或链接，先看处理结果，再验证回答质量。这里不是黑箱入库，而是一个能检查解析、清洗、切分和检索效果的工作台。</p>
+      </div>
+      <div class="statusbar">
+        <span class="pill" id="opStatus">idle</span>
+        <span class="pill">Upload</span>
+        <span class="pill">Inspect</span>
+        <span class="pill">Ask</span>
+        <span class="pill">Stream</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <aside class="card sidebar">
+        <div class="section-title">
+          <h2>数据入口</h2>
+          <span class="hint">File / HTML / URL</span>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <strong>拖拽文件到这里</strong>
+          <span>支持 `.md`、`.txt`、`.html`。也可以点下方按钮选择文件。</span>
+          <div class="button-row" style="margin-top:12px;">
+            <button class="secondary" onclick="pickFile()">选择文件</button>
+            <button class="secondary" onclick="clearInputs()">清空</button>
+          </div>
+          <input id="fileInput" type="file" class="hidden" />
+        </div>
+
+        <div class="field" style="margin-top:14px;">
+          <label>标题</label>
+          <input id="textTitle" class="input" placeholder="例如：FAQ 页面" />
+        </div>
+
+        <div class="field">
+          <label>HTML / 文本内容</label>
+          <textarea id="textContent" placeholder="粘贴 HTML 或纯文本，上传后会显示处理质量报告。"></textarea>
+        </div>
+
+        <div class="field">
+          <label>链接 URL</label>
+          <input id="urlInput" class="input" placeholder="https://example.com/page" />
+        </div>
+
+        <div class="button-row">
+          <button class="primary" onclick="uploadFile()">上传文件</button>
+          <button class="primary" onclick="uploadText()">提交文本</button>
+        </div>
+        <div class="button-row">
+          <button class="secondary" onclick="uploadUrl()">抓取链接</button>
+          <button class="danger" onclick="clearReport()">清空报告</button>
+        </div>
+
+        <div class="smallnote">
+          上传后会展示：解析块、清洗块、chunk 预览、丢弃数量。这样你可以先判断质量，再决定是否继续入库。
+        </div>
+      </aside>
+
+      <section class="maincol">
+        <section class="card section">
+          <div class="section-title">
+            <h2>处理质量</h2>
+            <span class="hint">看得见的中间结果</span>
+          </div>
+          <div class="analytics" id="metrics">
+            <div class="metric"><div class="k">Chunks</div><div class="v">-</div><div class="s">等待上传</div></div>
+            <div class="metric"><div class="k">Parsed</div><div class="v">-</div><div class="s">等待上传</div></div>
+            <div class="metric"><div class="k">Cleaned</div><div class="v">-</div><div class="s">等待上传</div></div>
+            <div class="metric"><div class="k">Dropped</div><div class="v">-</div><div class="s">等待上传</div></div>
+          </div>
+          <div class="report-layout" style="margin-top:14px;">
+            <div class="panel">
+              <h3>摘要</h3>
+              <div class="chiprow" id="summaryChips"></div>
+              <div class="preview" style="margin-top:12px;">
+                <div class="preview-box"><div class="tag">Parsed Preview</div><pre id="parsedPreview">等待上传...</pre></div>
+                <div class="preview-box"><div class="tag">Cleaned Preview</div><pre id="cleanedPreview">等待上传...</pre></div>
+                <div class="preview-box"><div class="tag">Chunk Preview</div><pre id="chunkPreview">等待上传...</pre></div>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>原始报告</h3>
+              <pre id="report">等待上传...</pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="card answer-shell">
+          <div class="section-title">
+            <h2>问答</h2>
+            <span class="hint">SSE 流式输出</span>
+          </div>
+          <div class="field">
+            <label>问题</label>
+            <input id="question" class="input" placeholder="输入问题，例如：RAG 是什么？" />
+          </div>
+          <div class="button-row" style="max-width: 360px;">
+            <button class="primary" onclick="askStream()">开始提问</button>
+            <button class="secondary" onclick="clearAnswer()">清空回答</button>
+          </div>
+          <div class="answer-box" style="margin-top:12px;">
+            <pre id="answer"></pre><span class="typing" id="cursor"></span>
+          </div>
+          <div class="meta-box">
+            <pre id="meta">citation 和 trace 会出现在这里</pre>
+          </div>
+          <div class="footerline">
+            <span>建议先确认上传报告，再问答。</span>
+            <span>流式输出会按字符逐步出现。</span>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const reportEl = document.getElementById('report');
+    const answerEl = document.getElementById('answer');
+    const metaEl = document.getElementById('meta');
+    const fileInput = document.getElementById('fileInput');
+    const dropzone = document.getElementById('dropzone');
+    const cursorEl = document.getElementById('cursor');
+    const opStatusEl = document.getElementById('opStatus');
+
+    function setOpStatus(text) {
+      opStatusEl.textContent = text;
+    }
+
+    function pickFile() {
+      fileInput.click();
+    }
+
+    function clearInputs() {
+      fileInput.value = '';
+      document.getElementById('textTitle').value = '';
+      document.getElementById('textContent').value = '';
+      document.getElementById('urlInput').value = '';
+    }
+
+    function clearReport() {
+      reportEl.textContent = '等待上传...';
+      renderSummary(null);
+    }
+
+    function clearAnswer() {
+      answerEl.textContent = '';
+      metaEl.textContent = 'citation 和 trace 会出现在这里';
+    }
+
+    function renderSummary(data) {
+      const chips = document.getElementById('summaryChips');
+      const metrics = document.getElementById('metrics');
+      if (!data) {
+        chips.innerHTML = '';
+        metrics.innerHTML = `
+          <div class="metric"><div class="k">Chunks</div><div class="v">-</div><div class="s">等待上传</div></div>
+          <div class="metric"><div class="k">Parsed</div><div class="v">-</div><div class="s">等待上传</div></div>
+          <div class="metric"><div class="k">Cleaned</div><div class="v">-</div><div class="s">等待上传</div></div>
+          <div class="metric"><div class="k">Dropped</div><div class="v">-</div><div class="s">等待上传</div></div>
+        `;
+        document.getElementById('parsedPreview').textContent = '等待上传...';
+        document.getElementById('cleanedPreview').textContent = '等待上传...';
+        document.getElementById('chunkPreview').textContent = '等待上传...';
+        return;
+      }
+      const r = data.report || {};
+      chips.innerHTML = [
+        ['source', r.source_name || '-'],
+        ['chunks', String(r.chunk_count ?? '-')],
+        ['parsed', String(r.parsed_block_count ?? '-')],
+        ['cleaned', String(r.cleaned_block_count ?? '-')],
+        ['dropped', String(r.dropped_blocks ?? '-')],
+      ].map(([k, v]) => `<span class="chip"><em>${k}</em> ${escapeHtml(v)}</span>`).join('');
+
+      metrics.innerHTML = `
+        <div class="metric"><div class="k">Chunks</div><div class="v">${r.chunk_count ?? '-'}</div><div class="s">最终入库单元</div></div>
+        <div class="metric"><div class="k">Parsed</div><div class="v">${r.parsed_block_count ?? '-'}</div><div class="s">解析块数量</div></div>
+        <div class="metric"><div class="k">Cleaned</div><div class="v">${r.cleaned_block_count ?? '-'}</div><div class="s">清洗后保留</div></div>
+        <div class="metric"><div class="k">Dropped</div><div class="v">${r.dropped_blocks ?? '-'}</div><div class="s">被过滤掉</div></div>
+      `;
+      document.getElementById('parsedPreview').textContent = (r.parsed_preview || []).join('\n\n') || '无';
+      document.getElementById('cleanedPreview').textContent = (r.cleaned_preview || []).join('\n\n') || '无';
+      document.getElementById('chunkPreview').textContent = (r.chunk_preview || []).join('\n\n') || '无';
+      reportEl.textContent = JSON.stringify(data, null, 2);
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    async function uploadFile() {
+      const file = fileInput.files[0];
+      if (!file) return alert('请选择文件');
+      const fd = new FormData();
+      fd.append('file', file);
+      setOpStatus('uploading...');
+      try {
+        const res = await fetch('/v1/documents:ingest_upload', { method: 'POST', body: fd });
+        const data = await parseResponse(res);
+        showResult(res, data);
+        setOpStatus(res.ok ? 'upload done' : 'upload failed');
+      } catch (err) {
+        setOpStatus('upload error');
+        alert(String(err));
+      }
+    }
+
+    async function uploadText() {
+      const title = document.getElementById('textTitle').value || 'inline';
+      const content = document.getElementById('textContent').value;
+      setOpStatus('uploading...');
+      try {
+        const res = await fetch('/v1/documents:ingest_text', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, content })
+        });
+        const data = await parseResponse(res);
+        showResult(res, data);
+        setOpStatus(res.ok ? 'upload done' : 'upload failed');
+      } catch (err) {
+        setOpStatus('upload error');
+        alert(String(err));
+      }
+    }
+
+    async function uploadUrl() {
+      const url = document.getElementById('urlInput').value;
+      setOpStatus('fetching url...');
+      try {
+        const res = await fetch('/v1/documents:ingest_url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await parseResponse(res);
+        showResult(res, data);
+        setOpStatus(res.ok ? 'upload done' : 'upload failed');
+      } catch (err) {
+        setOpStatus('upload error');
+        alert(String(err));
+      }
+    }
+
+    function showResult(res, data) {
+      if (!res.ok) {
+        reportEl.textContent = JSON.stringify(data, null, 2);
+        if (data && data.detail) {
+          alert(`上传失败: ${typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)}`);
+        }
+        return;
+      }
+      renderSummary(data);
+    }
+
+    async function parseResponse(res) {
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        return await res.json();
+      }
+      const txt = await res.text();
+      throw new Error(`服务返回非 JSON 响应: ${txt.slice(0, 200)}`);
+    }
+
+    async function askStream() {
+      clearAnswer();
+      const query = document.getElementById('question').value;
+      setOpStatus('answering...');
+      const res = await fetch('/v1/answer:stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, top_k: 5 })
+      });
+      if (!res.ok || !res.body) {
+        const txt = await res.text();
+        setOpStatus('answer failed');
+        alert(`问答失败: ${txt.slice(0, 200)}`);
+        return;
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let pendingText = '';
+      let rafId = null;
+
+      const flushPending = () => {
+        if (pendingText) {
+          answerEl.textContent += pendingText;
+          pendingText = '';
+        }
+        rafId = null;
+      };
+
+      const scheduleFlush = () => {
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(flushPending);
+      };
+
+      cursorEl.classList.remove('hidden');
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split('\n\n');
+        buffer = events.pop();
+        for (const ev of events) {
+          if (!ev.startsWith('data: ')) continue;
+          const payload = ev.slice(6);
+          if (payload === '[DONE]') continue;
+          const obj = JSON.parse(payload);
+          if (obj.type === 'token') {
+            pendingText += obj.value;
+            scheduleFlush();
+          }
+          if (obj.type === 'meta') metaEl.textContent = JSON.stringify(obj, null, 2);
+        }
+      }
+      flushPending();
+      cursorEl.classList.add('hidden');
+      setOpStatus('answer done');
+    }
+
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+      }
+    });
+  </script>
+</body>
+</html>
