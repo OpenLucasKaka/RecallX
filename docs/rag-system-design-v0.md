@@ -417,6 +417,9 @@ QueryLog
 
 ## 10. 已知风险与待决策
 
+本轮统一迭代清单见：
+- [docs/iterations/version-1.0-iteration-checklist.md](/Users/weiluo/study/RecallX/docs/iterations/version-1.0-iteration-checklist.md)
+
 1. **向量库选型**：本地开发优先 pgvector，规模上来可迁 Milvus/Qdrant
 2. **chunk 策略**：对效果影响大，需要基于评估集迭代
 3. **rerank 成本**：提升精度但增加延迟和调用成本

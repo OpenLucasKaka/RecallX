@@ -39,6 +39,13 @@ class VectorStore(ABC):
         """
         return None
 
+    def iter_chunks(self) -> list[IndexChunk]:
+        """返回当前存储中的所有 chunk 快照。
+
+        原因：支持关键词检索/混合检索时，需要独立于向量相似度的候选集合。
+        """
+        return []
+
 
 class InMemoryVectorStore(VectorStore):
     """用于本地快速调试的内存向量存储实现。
@@ -74,6 +81,10 @@ class InMemoryVectorStore(VectorStore):
 
         scored.sort(key=lambda item: item.score, reverse=True)
         return scored[:top_k]
+
+    def iter_chunks(self) -> list[IndexChunk]:
+        """返回内存中所有 chunk。"""
+        return list(self._chunks.values())
 
 
 class QdrantVectorStore(VectorStore):
@@ -186,6 +197,10 @@ class QdrantVectorStore(VectorStore):
         原因：显式关闭可以减少退出时的 sqlite 线程或析构告警。
         """
         self.client.close()
+
+    def iter_chunks(self) -> list[IndexChunk]:
+        """返回当前进程持有的 chunk 快照。"""
+        return list(self._chunks.values())
 
 
 def _cosine_similarity(v1: list[float], v2: list[float]) -> float:

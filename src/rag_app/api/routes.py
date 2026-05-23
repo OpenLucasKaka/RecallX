@@ -7,6 +7,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
 from rag_app.api.deps import get_index_pipeline, get_query_pipeline
+from rag_app.core.logging import get_logger
 from rag_app.schemas.api import (
     AnswerRequest,
     AnswerResponse,
@@ -18,6 +19,7 @@ from rag_app.schemas.api import (
 )
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 
 @router.get("/")
@@ -39,6 +41,7 @@ async def ingest_document(req: IngestRequest) -> IngestResponse:
         index_pipeline = get_index_pipeline()
         chunks = index_pipeline.index_file(req.file_path)
     except FileNotFoundError as exc:
+        logger.exception("ingest_document failed", extra={"file_path": req.file_path})
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     return IngestResponse(chunk_count=len(chunks), chunk_ids=[c.chunk_id for c in chunks])
@@ -96,6 +99,7 @@ async def ingest_url(req: IngestUrlRequest) -> IngestReportResponse:
         resp = requests.get(req.url, timeout=30, verify=False)
         resp.raise_for_status()
     except Exception as exc:
+        logger.exception("ingest_url failed", extra={"url": req.url})
         raise HTTPException(status_code=400, detail=f"fetch url failed: {exc}") from exc
 
     index_pipeline = get_index_pipeline()
@@ -116,8 +120,18 @@ async def answer(req: AnswerRequest) -> AnswerResponse:
 
     原因：通过返回引用编号，确保回答过程可追溯。
     """
-    query_pipeline = get_query_pipeline()
-    result = query_pipeline.answer(query=req.query, top_k=req.top_k)
+    if not req.query.strip():
+        raise HTTPException(status_code=400, detail="query must not be empty")
+
+    try:
+        query_pipeline = get_query_pipeline()
+        result = query_pipeline.answer(query=req.query, top_k=req.top_k)
+    except RuntimeError as exc:
+        logger.exception("answer failed with runtime error", extra={"query": req.query, "top_k": req.top_k})
+        raise HTTPException(status_code=503, detail=f"query service unavailable: {exc}") from exc
+    except Exception as exc:
+        logger.exception("answer failed", extra={"query": req.query, "top_k": req.top_k})
+        raise HTTPException(status_code=500, detail=f"query failed: {exc}") from exc
     return AnswerResponse(answer=result.answer, citations=result.citations, trace_id=result.trace_id)
 
 
@@ -127,8 +141,18 @@ async def answer_stream(req: AnswerRequest) -> StreamingResponse:
 
     原因：类似逐字输出的流式返回能降低用户感知延迟。
     """
-    query_pipeline = get_query_pipeline()
-    result = query_pipeline.answer(query=req.query, top_k=req.top_k)
+    if not req.query.strip():
+        raise HTTPException(status_code=400, detail="query must not be empty")
+
+    try:
+        query_pipeline = get_query_pipeline()
+        result = query_pipeline.answer(query=req.query, top_k=req.top_k)
+    except RuntimeError as exc:
+        logger.exception("answer_stream failed with runtime error", extra={"query": req.query, "top_k": req.top_k})
+        raise HTTPException(status_code=503, detail=f"query service unavailable: {exc}") from exc
+    except Exception as exc:
+        logger.exception("answer_stream failed", extra={"query": req.query, "top_k": req.top_k})
+        raise HTTPException(status_code=500, detail=f"query failed: {exc}") from exc
 
     async def _gen():
         for ch in result.answer:

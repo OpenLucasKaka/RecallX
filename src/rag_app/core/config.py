@@ -27,6 +27,11 @@ class Settings(BaseSettings):
 
     chunk_size: int = 500
     chunk_overlap: int = 80
+    semantic_chunking_enabled: bool = False
+    semantic_breakpoint_percentile: int = 92
+    semantic_min_chunk_tokens: int = 80
+    semantic_max_chunk_tokens: int = 280
+    semantic_buffer_size: int = 1
     retrieval_top_k: int = 5
 
 

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import unicodedata
+
+from ftfy import fix_text
+
 from rag_app.domain.models import CleanedBlock, CleanedDocument, ParsedDocument
 from rag_app.utils.text_utils import normalize_whitespace
 
@@ -17,9 +21,12 @@ class CleanerService:
         """
         cleaned_blocks: list[CleanedBlock] = []
         dropped = 0
+        warnings: list[str] = []
 
         for idx, block in enumerate(parsed.page_items, start=1):
-            text = normalize_whitespace(block.text)
+            text = fix_text(block.text)
+            text = unicodedata.normalize("NFKC", text)
+            text = normalize_whitespace(text)
             if len(text) < 2:
                 dropped += 1
                 continue
@@ -32,6 +39,8 @@ class CleanerService:
                     page_no=block.page_no,
                     line_no_start=block.line_no_start,
                     line_no_end=block.line_no_end,
+                    section_hint=f"h{block.heading_level}" if block.heading_level else "",
+                    metadata=dict(block.metadata),
                 )
             )
 
@@ -39,6 +48,7 @@ class CleanerService:
             source_id=parsed.source_id,
             title=parsed.title,
             cleaned_blocks=cleaned_blocks,
-            cleaning_rules=["normalize_whitespace", "drop_too_short_lines"],
+            cleaning_rules=["encoding_fix", "unicode_normalize", "normalize_whitespace", "drop_too_short_lines"],
             cleaning_log={"dropped_blocks": dropped, "kept_blocks": len(cleaned_blocks)},
+            warnings=warnings,
         )

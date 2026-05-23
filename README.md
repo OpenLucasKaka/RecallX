@@ -4,6 +4,15 @@
 
 ## 当前迭代事项
 
+统一迭代清单见：
+- [docs/iterations/version-1.0-iteration-checklist.md](/Users/weiluo/study/RecallX/docs/iterations/version-1.0-iteration-checklist.md)
+
+当前已完成的第一阶段实现：
+- `RawDocument` 已升级为更稳定的输入模型，并新增 `RawDocumentBuilder` 统一收口 `text/file/upload/url` 来源构造逻辑。
+- `ParserService` 已改为 registry 路由，第一阶段已落地 `TextParser`、`MarkdownParser`、`HtmlParser`。
+- `CleanerService` 已落地 `ftfy` 编码修复、`NFKC` Unicode 归一化和空白归一化三阶段基础清洗。
+- `StructureService` 已从单 section 升级为基于标题块的多 section 结构构建。
+
 - 重构 `RawDocument` 的来源与载荷定义，拆分原始内容、来源元信息和扩展 metadata，解决后续接入 PDF / HTML / URL / API 时字段语义混乱、扩展能力不足的问题。
 - 为 `index_text` 补充更稳定的文档输入契约，减少不同来源内容在解析、清洗、入库阶段的兼容分支，降低后续维护成本。
 - 升级 `parse raw` 的解析层，把当前按行切分的占位实现改成按类型路由的 parser 体系，支持 `txt / markdown / html / pdf` 的差异化处理，解决不同文档格式被同一种逻辑粗暴处理导致的结构丢失、噪声过多和检索质量不稳定问题。

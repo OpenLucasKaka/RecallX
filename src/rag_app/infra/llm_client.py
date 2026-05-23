@@ -129,7 +129,7 @@ Answer the user's question using only the provided context snippets.
 [RULES]
 1) Do not reveal thinking process, reasoning steps, analysis, scratchpad, or <think> content.
 2) Do not fabricate facts outside the provided context.
-3) If evidence is missing or conflicting after retrieval, reply exactly: 未在资料中找到答案。
+3) If evidence is insufficient or conflicting, ask one short clarification question about missing boundary (time range, source scope, or object scope).
 4) Keep the answer concise and factual.
 
 [OUTPUT]
@@ -149,7 +149,7 @@ Provide one final answer from context.
 [RULES]
 1) Never output chain-of-thought or analysis.
 2) Use only context facts.
-3) If uncertain, output exactly: 未在资料中找到答案。
+3) If uncertain, ask one short clarification question about missing boundary (time range, source scope, or object scope).
 
 [OUTPUT]
 Plain final answer text only."""
@@ -175,7 +175,7 @@ Plain final answer text only."""
         原因：即使模型仍输出推理过程，也要在服务端做确定性兜底清洗。
         """
         if not text:
-            return "未在资料中找到答案。"
+            return "我暂时没检索到足够证据。请补充信息边界：时间范围、数据来源或对象范围。"
 
         cleaned = text
         cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.IGNORECASE | re.DOTALL)
@@ -189,4 +189,4 @@ Plain final answer text only."""
             if marker in cleaned:
                 cleaned = cleaned.split(marker, 1)[1].strip()
 
-        return cleaned or "未在资料中找到答案。"
+        return cleaned or "我暂时没检索到足够证据。请补充信息边界：时间范围、数据来源或对象范围。"
